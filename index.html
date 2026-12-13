@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1Oak Capital — Senior-secured bridge, acquisition &amp; construction lending</title>
+<meta name="description" content="1Oak Capital is a family-office-backed direct lender providing senior-secured bridge, acquisition and construction financing for commercial real estate. $1M–$25M, same-day LOI, 10–30 days to funding.">
+<meta name="theme-color" content="#fafaf8">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Fragment+Mono&display=swap">
+<link rel="preload" href="assets/fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.remove('no-js');</script>
+
+<!-- Active-markets map: styles carried over verbatim from 1oaklending.com -->
+<style>
+    /* ── MAP SECTION ────────────────────────────────────────── */
+    #map {
+      background: var(--cream-dark);
+      padding: 110px 0 80px;
+      overflow: hidden;
+    }
+    .map-header { margin-bottom: 52px; }
+    .map-header h2 {
+      font-family: 'Quattrocento', serif;
+      font-size: clamp(34px, 4vw, 52px);
+      font-weight: 700;
+      color: var(--forest);
+      margin-top: 4px;
+    }
+    .map-header p {
+      margin-top: 14px;
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--text-muted);
+      max-width: 520px;
+      line-height: 1.75;
+    }
+
+    /* Map container — full section width, no container constraint */
+    .map-outer {
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+      background: var(--cream-dark);
+    }
+
+    /* SVG — starts off-screen for pan-in; JS adds .map-visible */
+    #map-svg {
+      display: block;
+      width: 100%;
+      opacity: 0;
+      transform: scale(1.10) translateX(32px);
+      /* height set by JS via attribute — do not override with CSS */
+    }
+    #map-svg.map-visible {
+      opacity: 1;
+      transform: scale(1) translateX(0);
+      transition: transform 1.4s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity   0.9s ease-out;
+    }
+
+    /* ── State fills (D3-assigned) ───────────────── */
+    /* Non-active: warm grey in line with site palette */
+    .map-state {
+      fill: #cdc8c0;
+      stroke: #f3f0eb;   /* cream gap — states appear to float */
+      stroke-width: 0.7;
+      stroke-linejoin: round;
+    }
+    .map-state-border {
+      fill: none;
+      stroke: #f3f0eb;
+      stroke-width: 0.5;
+      stroke-linejoin: round;
+    }
+    /* Active: brand forest green */
+    .map-state.active {
+      fill: var(--forest);
+      stroke: #f3f0eb;
+      stroke-width: 0.7;
+      cursor: default;
+      transition: fill 0.2s;
+    }
+    .map-state.active:hover { fill: #2d4018; }
+
+    /* ── Expanding ping rings from active centroids ─ */
+    @keyframes ring-expand {
+      0%   { r: 3;  stroke-opacity: 0.75; stroke-width: 1.5; }
+      100% { r: 26; stroke-opacity: 0;    stroke-width: 0.3; }
+    }
+    .pulse-ring {
+      fill: none;
+      stroke: #7aaa45;
+      animation: ring-expand 2.8s ease-out infinite;
+    }
+    @keyframes metro-ring-expand {
+      0%   { r: 2;  stroke-opacity: 0.65; stroke-width: 1.2; }
+      100% { r: 12; stroke-opacity: 0;    stroke-width: 0.3; }
+    }
+    .metro-ring {
+      fill: none;
+      stroke: #7aaa45;
+      animation: metro-ring-expand 2.4s ease-out infinite;
+    }
+    .metro-dot { fill: #e4c386; }
+    .metro-label {
+      font-family: 'Fragment Mono', monospace;
+      font-size: 8px;
+      fill: #232c17;
+      text-anchor: middle;
+      dominant-baseline: auto;
+      pointer-events: none;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+    }
+
+    /* Dot + label — tan on dark green, legible */
+    .state-dot { fill: #e4c386; }
+    .map-label {
+      font-family: 'Fragment Mono', monospace;
+      font-size: 8px;
+      fill: #e4c386;
+      text-anchor: middle;
+      dominant-baseline: auto;
+      pointer-events: none;
+      letter-spacing: 0.06em;
+    }
+
+    /* Loading placeholder */
+    .map-loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 440px;
+      background: var(--cream-dark);
+      color: var(--text-faint);
+      font-family: 'Fragment Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+    }
+
+    /* Legend */
+    .map-legend {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Fragment Mono', monospace;
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+    .legend-swatch {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    .legend-swatch.active   { background: #232c17; border: 1px solid rgba(228,195,134,0.35); }
+    .legend-swatch.inactive { background: #cdc8c0; border: 1px solid rgba(0,0,0,0.08); }
+
+</style>
+<style>
+  /* Seat the preserved map inside the new type system (layout + colours of the map itself untouched) */
+  .container { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 32px; }
+  #map { border-radius: 0; position: relative; }
+  #map .map-outer { max-width: min(1320px, calc(100% - 40px)); margin: 8px auto 0; }
+  #map .map-legend { justify-content: center; }
+  #map #map-svg { height: auto; aspect-ratio: auto; }
+  @media (max-width: 680px) { #map .map-outer { max-width: 100%; padding: 0; } }
+  #map .map-header { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: end; }
+  #map .map-header .eyebrow { grid-column: 1 / -1; margin-bottom: -30px; }
+  #map .map-header h2 { font-family: var(--sans); font-size: clamp(34px, 4vw, 56px); line-height: 1.02; font-weight: 560; letter-spacing: -0.04em; color: var(--ink); margin-top: 18px; }
+  #map .map-header p { font-size: 16px; font-weight: 400; line-height: 1.65; color: var(--sage); margin-top: 0; }
+  @media (max-width: 1100px) { #map .map-header { grid-template-columns: 1fr; gap: 20px; } }
+  @media (max-width: 680px) { .container { padding: 0 20px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- ── NAV ─────────────────────────────────────────── -->
+<header class="nav" id="nav">
+  <div class="wrap nav__in">
+    <a class="brand" href="#top" aria-label="1Oak Capital home">
+      <span class="brand__logo"><img src="assets/1oak-mark-light.png" alt="" width="20" height="23"></span>
+      <span class="brand__text">
+        <span class="wordmark"><span class="wordmark__oak">1Oak</span><span class="wordmark__tag">Capital</span></span>
+        <span class="brand__cap">Private credit · Direct lender</span>
+      </span>
+    </a>
+    <nav class="links" aria-label="Main">
+      <a href="#programs">Programs</a>
+      <a href="#process">Process</a>
+      <a href="#map">Markets</a>
+      <a href="#team">Team</a>
+      <a href="#partners">Partners</a>
+    </nav>
+    <div class="nav__end">
+      <a class="portal-pill" href="https://portal.1oaklending.com" target="_blank" rel="noopener" aria-label="Open the 1Oak Portal (opens in a new tab)">
+        <span class="portal-pill__live" aria-hidden="true"></span>
+        <span class="wordmark wordmark--sm"><span class="wordmark__oak">1Oak</span><span class="wordmark__tag">Portal</span></span>
+        <span class="portal-pill__go" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M3.5 8.5l5-5M4.5 3.5h4v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </a>
+      <a class="btn btn--gold" href="#submit">Submit a deal <span class="arr" aria-hidden="true">→</span></a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Open menu"><span></span></button>
+    </div>
+  </div>
+  <nav class="sheet" id="sheet" aria-label="Menu" hidden>
+    <a href="#programs">Programs</a>
+    <a href="#process">Process</a>
+    <a href="#map">Markets</a>
+    <a href="#team">Team</a>
+    <a href="#partners">Partners</a>
+    <a href="https://portal.1oaklending.com" target="_blank" rel="noopener">1Oak Portal</a>
+    <a class="btn btn--gold btn--lg" href="#submit">Submit a deal</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<!-- ── HERO ────────────────────────────────────────── -->
+<section class="hero" id="top">
+  <div class="wrap hero__in">
+    <div class="hero__copy">
+      <span class="hero__tag rv"><b>DIRECT LENDER</b> Family-office-backed · Senior-secured</span>
+      <h1 class="display rv" style="--d:80ms">Capital that closes when the <span class="serif">box</span> doesn’t fit.</h1>
+      <p class="lead rv" style="--d:160ms">Flexible bridge, acquisition and construction financing for commercial real estate owners, operators and developers. Underwritten by operators. Decided by principals. Funded in weeks, not quarters.</p>
+      <div class="actions rv" style="--d:240ms">
+        <a class="btn btn--ink btn--lg" href="#submit">Submit a deal <span class="arr" aria-hidden="true">→</span></a>
+        <a class="btn btn--line btn--lg" href="#programs">View programs</a>
+      </div>
+      <p class="hero__fine rv" style="--d:320ms"><span>Same-day LOI</span><span>First-lien security</span><span>No committees</span></p>
+    </div>
+
+    <div class="hero__stage rv" style="--d:200ms">
+      <div class="well hero__well">
+        <div class="desk" id="desk" aria-label="Illustrative example of a deal moving from intake to LOI">
+          <div class="desk__bar">
+            <span class="desk__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            1oak · deal desk
+            <span class="desk__live">Live</span>
+          </div>
+          <div class="desk__head">
+            <span class="desk__kicker">Illustrative request · #0417</span>
+            <span class="desk__title">Bridge · Multifamily · Phoenix, AZ</span>
+            <span class="desk__amt"><b class="num" id="desk-amt">$0.00M</b><span>Senior loan</span></span>
+          </div>
+          <ol class="desk__steps" id="desk-steps">
+            <li class="dstep"><span class="dstep__ic"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2l2 2 4-4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Intake read — rent roll, T-12, plan<span class="dstep__v">09:12</span></li>
+            <li class="dstep"><span class="dstep__ic"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2l2 2 4-4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Collateral valued, as-is<span class="dstep__v">$9.70M</span></li>
+            <li class="dstep"><span class="dstep__ic"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2l2 2 4-4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Loan sized to the business plan<span class="dstep__v">66% LTV</span></li>
+            <li class="dstep"><span class="dstep__ic"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2l2 2 4-4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Terms structured<span class="dstep__v">12 mo · IO</span></li>
+            <li class="dstep"><span class="dstep__ic"><svg viewBox="0 0 10 10" fill="none"><path d="M2 5.2l2 2 4-4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Principal sign-off<span class="dstep__v">Direct</span></li>
+          </ol>
+          <div class="desk__stack">
+            <div class="stack__lbl"><span>Capital stack</span><span>As-is value</span></div>
+            <div class="stack"><span class="stack__s stack__s--debt">1OAK SENIOR · 66%</span><span class="stack__s stack__s--eq">SPONSOR EQUITY</span></div>
+          </div>
+          <div class="desk__foot"><span id="desk-clock">T + 00:00</span><span class="desk__loi">● LOI issued · same day</span></div>
+        </div>
+      </div>
+      <div class="chip chip--a" aria-hidden="true">
+        <span class="chip__dot"></span>
+        <span class="chip__body"><b>LOI issued</b><span>Same business day</span></span>
+      </div>
+      <div class="chip chip--b" aria-hidden="true">
+        <span class="chip__body"><span>Submission to funding</span><b class="chip__num">10–30 days</b></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- spec band -->
+  <div class="wrap specs">
+    <dl class="specs__grid rv">
+      <div class="spec"><dt>Loan size</dt><dd>$1M–$25M</dd></div>
+      <div class="spec"><dt>Fixed rate</dt><dd>9–14<small>%</small></dd></div>
+      <div class="spec"><dt>LTV / LTC</dt><dd>70<small>%</small> / 80<small>%</small></dd></div>
+      <div class="spec"><dt>Payments</dt><dd>Interest-only</dd></div>
+      <div class="spec"><dt>Origination</dt><dd>1–2<small>%</small></dd></div>
+      <div class="spec"><dt>Security</dt><dd>First lien</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ── ABOUT / THESIS ──────────────────────────────── -->
+<section class="sec" id="about" aria-labelledby="about-h">
+  <div class="wrap">
+    <div class="head head--split">
+      <div class="rv">
+        <span class="eyebrow">Who we are</span>
+        <h2 class="h2" id="about-h">Direct lender. <span class="serif">Trusted partner.</span></h2>
+      </div>
+      <p class="body rv" style="--d:100ms">1Oak is a vertically integrated, family-backed investment firm that structures and invests in short-term, senior-secured loans on U.S. commercial real estate — disciplined deployment built for consistent yield and downside protection across market cycles.</p>
+    </div>
+
+    <div class="frame thesis">
+      <div class="thesis__side rv">
+        <p class="body">We underwrite to future performance — renovations, lease-up, operational improvements and capital initiatives that will lift cash flow and value — not to a checklist written for stabilized assets.</p>
+        <blockquote class="quote">
+          <p>“If your situation falls outside a standard box, we structure a solution that fits.”</p>
+          <cite>1Oak lending principle</cite>
+        </blockquote>
+      </div>
+      <div class="pillars">
+        <article class="pillar rv">
+          <span class="pillar__n">01 · Source</span>
+          <h3>Value where others see complexity</h3>
+          <p>We hunt for opportunities instead of waiting on submissions — proactive outreach, deep networks and sector-agnostic analysis from decades as owner-operators.</p>
+        </article>
+        <article class="pillar rv" style="--d:80ms">
+          <span class="pillar__n">02 · Underwrite</span>
+          <h3>Precision built on experience</h3>
+          <p>A rigorous, data-driven framework grounded in operating reality. Streamlined internal process means faster approvals without loosening discipline.</p>
+        </article>
+        <article class="pillar rv" style="--d:160ms">
+          <span class="pillar__n">03 · Structure</span>
+          <h3>Tailored to the business plan</h3>
+          <p>Bespoke structures with aligned incentives. We work alongside banks, private lenders, debt funds and equity partners to make complex capital stacks workable.</p>
+        </article>
+        <article class="pillar rv" style="--d:240ms">
+          <span class="pillar__n">04 · Deploy</span>
+          <h3>Decisive when others hesitate</h3>
+          <p>Conviction-based underwriting and rapid deployment from principals who have sourced, negotiated and managed capital through acquisition, execution and exit.</p>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PROGRAMS ────────────────────────────────────── -->
+<section class="sec" id="programs" aria-labelledby="programs-h">
+  <div class="wrap">
+    <div class="head head--split">
+      <div class="rv">
+        <span class="eyebrow">Lending programs</span>
+        <h2 class="h2" id="programs-h">Purpose-built financing for <span class="serif">transitional</span> real estate.</h2>
+      </div>
+      <p class="body rv" style="--d:100ms">Three programs, one approach: loans designed to solve a problem, not to fit a traditional underwriting box. Every loan is secured by a first mortgage lien or deed of trust.</p>
+    </div>
+
+    <div class="seg-tabs rv" role="tablist" aria-label="Loan programs">
+      <button role="tab" id="tab-acq" aria-controls="p-acq" aria-selected="false" tabindex="-1"><span class="k">01</span>Acquisition</button>
+      <button role="tab" id="tab-bridge" aria-controls="p-bridge" aria-selected="true"><span class="k">02</span>Bridge</button>
+      <button role="tab" id="tab-con" aria-controls="p-con" aria-selected="false" tabindex="-1"><span class="k">03</span>Construction</button>
+    </div>
+
+    <!-- Acquisition -->
+    <div class="prog" id="p-acq" role="tabpanel" aria-labelledby="tab-acq" hidden>
+      <div class="prog__card">
+        <span class="eyebrow">Acquisition loan</span>
+        <h3 class="prog__name">Acquire <span class="serif">&amp;</span> execute.</h3>
+        <p class="body">For owners and operators executing a plan to acquire, improve, reposition or stabilize a property before refinancing, holding or selling. We underwrite to where the asset is going — ahead of it qualifying for traditional financing.</p>
+        <p class="prog__note"><b>Security:</b> first mortgage lien or deed of trust. Minimum 9 months’ interest on 12-month terms. Appraisal and Phase I required.</p>
+      </div>
+      <div class="well sheet-doc">
+        <div class="sheet-doc__top"><span>Indicative terms</span><b>Acquisition</b></div>
+        <dl class="terms">
+          <div class="term"><dt>Loan amount</dt><dd>$2M – $20M</dd></div>
+          <div class="term"><dt>Term</dt><dd>12 – 24 months</dd></div>
+          <div class="term"><dt>LTV / LTC</dt><dd>70% / 80%</dd></div>
+          <div class="term"><dt>Rate</dt><dd>Fixed, 9% – 14%</dd></div>
+          <div class="term"><dt>Amortization</dt><dd>Interest-only</dd></div>
+          <div class="term"><dt>Origination</dt><dd>1% – 2%</dd></div>
+          <div class="term"><dt>Timeline</dt><dd>10 – 30 days</dd></div>
+          <div class="term"><dt>Property types</dt><dd>MF · Industrial · Retail · Office</dd></div>
+        </dl>
+        <div class="sheet-doc__foot"><span>Subject to underwriting</span><a class="btn btn--gold" href="#submit" data-program="Acquisition Loan">Submit an acquisition <span class="arr">→</span></a></div>
+      </div>
+    </div>
+
+    <!-- Bridge -->
+    <div class="prog" id="p-bridge" role="tabpanel" aria-labelledby="tab-bridge">
+      <div class="prog__card">
+        <span class="eyebrow">Bridge loan</span>
+        <h3 class="prog__name">Bridge <span class="serif">the gap.</span></h3>
+        <p class="body">Short-term financing for non-standard, time-sensitive or complex situations where conventional lenders can’t or won’t proceed — imminent maturity, foreclosure pressure, capital shortfalls, partnership disputes or a temporary dip in cash flow.</p>
+        <span class="prog__badge">Broadest collateral eligibility</span>
+        <p class="prog__note"><b>Security:</b> first mortgage lien or deed of trust. We lend where the underlying real estate remains fundamentally sound.</p>
+      </div>
+      <div class="well sheet-doc">
+        <div class="sheet-doc__top"><span>Indicative terms</span><b>Bridge</b></div>
+        <dl class="terms">
+          <div class="term"><dt>Loan amount</dt><dd>$1M – $25M</dd></div>
+          <div class="term"><dt>Term</dt><dd>12 months</dd></div>
+          <div class="term"><dt>LTV / LTC</dt><dd>70% / 80%</dd></div>
+          <div class="term"><dt>Rate</dt><dd>Fixed, 9% – 14%</dd></div>
+          <div class="term"><dt>Amortization</dt><dd>Interest-only</dd></div>
+          <div class="term"><dt>Origination</dt><dd>1% – 2%</dd></div>
+          <div class="term"><dt>Timeline</dt><dd>10 – 30 days</dd></div>
+          <div class="term"><dt>Property types</dt><dd>All commercial asset classes</dd></div>
+        </dl>
+        <div class="sheet-doc__foot"><span>Subject to underwriting</span><a class="btn btn--gold" href="#submit" data-program="Bridge Loan">Submit a bridge deal <span class="arr">→</span></a></div>
+      </div>
+    </div>
+
+    <!-- Construction -->
+    <div class="prog" id="p-con" role="tabpanel" aria-labelledby="tab-con" hidden>
+      <div class="prog__card">
+        <span class="eyebrow">Construction loan</span>
+        <h3 class="prog__name">Build <span class="serif">&amp;</span> develop.</h3>
+        <p class="body">Financing for ground-up development and major adaptive reuse, structured around a defined plan, budget and timeline — carrying the project through completion and stabilization into permanent financing or sale.</p>
+        <p class="prog__note"><b>Covers</b> hard and soft construction costs and, in some cases, land acquisition. Interest accrues only on the drawn balance.</p>
+      </div>
+      <div class="well sheet-doc">
+        <div class="sheet-doc__top"><span>Indicative terms</span><b>Construction</b></div>
+        <dl class="terms">
+          <div class="term"><dt>Loan amount</dt><dd>$2M – $20M</dd></div>
+          <div class="term"><dt>Term</dt><dd>12 months</dd></div>
+          <div class="term"><dt>As-complete LTV / LTC</dt><dd>70% / 80%</dd></div>
+          <div class="term"><dt>Rate</dt><dd>Fixed, 9% – 14%</dd></div>
+          <div class="term"><dt>Amortization</dt><dd>IO on drawn balance</dd></div>
+          <div class="term"><dt>Origination</dt><dd>1% – 2%</dd></div>
+          <div class="term"><dt>Timeline</dt><dd>30 – 45 days</dd></div>
+          <div class="term"><dt>Property types</dt><dd>Multifamily · Mixed-use · BTR</dd></div>
+        </dl>
+        <div class="sheet-doc__foot"><span>Subject to underwriting</span><a class="btn btn--gold" href="#submit" data-program="Construction Loan">Submit a construction deal <span class="arr">→</span></a></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PROCESS ─────────────────────────────────────── -->
+<section class="sec" id="process" aria-labelledby="process-h">
+  <div class="wrap how">
+    <div class="how__copy">
+      <span class="eyebrow rv">How it works</span>
+      <h2 class="h2 rv" id="process-h">From submission <span class="serif">to funding.</span></h2>
+      <p class="body rv">Built for speed and certainty: same-day LOIs, direct decision-makers and nothing between you and the close.</p>
+      <ol class="rail" id="rail">
+        <li class="rv"><span class="rail__n">01</span><div><h3>Deal submission <time>Day 1</time></h3><p>Send the deal through the intake form or call us directly. We review every commercial property type and non-standard situation.</p></div></li>
+        <li class="rv"><span class="rail__n">02</span><div><h3>Discovery &amp; term sheet <time>Day 2–5</time></h3><p>A direct call with our team, a same-day Letter of Intent, then straight into formal underwriting.</p></div></li>
+        <li class="rv"><span class="rail__n">03</span><div><h3>Underwriting &amp; diligence <time>Week 1–2</time></h3><p>Conviction-based underwriting grounded in operating reality, run by the people who make the decision.</p></div></li>
+        <li class="rv"><span class="rail__n">04</span><div><h3>Closing &amp; funding <time>10–45 days</time></h3><p>Acquisition and bridge loans close in 10–30 days; construction in 30–45. Direct access to your lending team through servicing.</p></div></li>
+      </ol>
+    </div>
+
+    <div class="well well--alt tracker-well rv" id="tracker" aria-label="Illustrative loan timeline, as tracked in the 1Oak Portal">
+      <div class="trk__top">
+        <div>
+          <div class="trk__label">1Oak Portal · Loan tracker</div>
+          <div class="trk__deal">Illustrative bridge loan</div>
+        </div>
+        <div class="trk__day"><span class="trk__label">Day</span><b id="trk-day">01</b></div>
+      </div>
+      <div class="trk__line"><span class="trk__fill" id="trk-fill"></span></div>
+      <div class="stages" id="trk-stages">
+        <div class="stage" style="--c: var(--stage-intake)"><i></i><b>Intake</b><span>Day 1</span></div>
+        <div class="stage" style="--c: var(--stage-qualified)"><i></i><b>Qualified</b><span>LOI</span></div>
+        <div class="stage" style="--c: var(--stage-submitted)"><i></i><b>Term sheet</b><span>Executed</span></div>
+        <div class="stage" style="--c: var(--stage-escrow)"><i></i><b>Escrow</b><span>Diligence</span></div>
+        <div class="stage" style="--c: var(--stage-financed)"><i></i><b>Funded</b><span>Closed</span></div>
+      </div>
+      <ul class="feed" id="trk-feed" aria-live="off"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ── TRANSACTIONS ────────────────────────────────── -->
+<section class="sec" id="transactions" aria-labelledby="tx-h">
+  <div class="wrap">
+    <div class="head head--split">
+      <div class="rv">
+        <span class="eyebrow">Recent transactions</span>
+        <h2 class="h2" id="tx-h">Capital, <span class="serif">deployed.</span></h2>
+      </div>
+      <p class="body rv" style="--d:100ms">A sample of recently closed loans across asset classes and programs.</p>
+    </div>
+    <div class="deals">
+      <article class="deal rv"><div class="deal__top"><span class="pill pill--funded">Funded</span><span class="deal__st">NM</span></div><div class="deal__amt num">$10.6<small>MM</small></div><div class="deal__desc">Hotel acquisition · New Mexico</div><div class="deal__type">Acquisition loan</div></article>
+      <article class="deal rv" style="--d:80ms"><div class="deal__top"><span class="pill pill--funded">Funded</span><span class="deal__st">FL</span></div><div class="deal__amt num">$8.99<small>MM</small></div><div class="deal__desc">Retail refinance · Florida</div><div class="deal__type">Bridge loan</div></article>
+      <article class="deal rv" style="--d:160ms"><div class="deal__top"><span class="pill pill--funded">Funded</span><span class="deal__st">FL</span></div><div class="deal__amt num">$8.3<small>MM</small></div><div class="deal__desc">Construction refinance · Florida</div><div class="deal__type">Construction loan</div></article>
+      <article class="deal rv" style="--d:240ms"><div class="deal__top"><span class="pill pill--funded">Funded</span><span class="deal__st">CA</span></div><div class="deal__amt num">$3<small>MM</small></div><div class="deal__desc">Industrial refinance · California</div><div class="deal__type">Bridge loan</div></article>
+    </div>
+  </div>
+</section>
+
+<!-- ── MARKETS (map preserved verbatim) ────────────── -->
+<div class="markets">
+<!-- D3 + TopoJSON from CDN for accurate geographic paths -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+
+<!-- ── MAP ───────────────────────────────────────────────────── -->
+<section id="map">
+  <div class="container">
+    <div class="map-header">
+      <span class="eyebrow eyebrow-dark">Active Markets</span>
+      <h2>Where We're Looking At Deals</h2>
+      <p>We're actively deploying capital across high-growth, supply-constrained markets. Reach out if your deal is in one of our target states.</p>
+    </div>
+  </div>
+
+  <div class="map-outer" id="map-container">
+    <div class="map-loading" id="map-loading">Loading map&hellip;</div>
+    <svg id="map-svg"></svg>
+    <noscript><p style="padding:40px;color:#5a6350;font-size:13px;">Map requires JavaScript. Active states: AZ, CA, CO, FL, NV, OK, OR, TX, UT, WA.</p></noscript>
+  </div>
+
+  <div class="container">
+    <div class="map-legend">
+      <div class="legend-item">
+        <div class="legend-swatch active"></div>
+        Active lending market
+      </div>
+      <div class="legend-item">
+        <svg width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;overflow:visible;">
+          <circle cx="7" cy="7" r="5" fill="none" stroke="#7aaa45" stroke-width="1" stroke-opacity="0.6"/>
+          <circle cx="7" cy="7" r="2" fill="#e4c386"/>
+        </svg>
+        Active lending metro
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch inactive"></div>
+        Outside current footprint
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<script>
+(function () {
+  // FIPS → { abbr, ring pulse delay (s) } — staggered W→E
+  const ACTIVE = {
+    53: { abbr: 'WA', delay: 0.00 },
+    41: { abbr: 'OR', delay: 0.35 },
+     6: { abbr: 'CA', delay: 0.70 },
+    32: { abbr: 'NV', delay: 1.05 },
+    49: { abbr: 'UT', delay: 1.40 },
+     8: { abbr: 'CO', delay: 1.75 },
+     4: { abbr: 'AZ', delay: 2.10 },
+    40: { abbr: 'OK', delay: 2.45 },
+    48: { abbr: 'TX', delay: 2.80 },
+    12: { abbr: 'FL', delay: 3.15 },
+  };
+
+  // Active lending metros — [lon, lat] coordinates
+  const METROS = [
+    { name: 'KC',   lon: -94.579, lat: 39.100 },   // Kansas City MO/KS
+    { name: 'IND',  lon: -86.158, lat: 39.768 },   // Indianapolis
+    { name: 'COL',  lon: -82.999, lat: 39.961 },   // Columbus OH
+    { name: 'CIN',  lon: -84.512, lat: 39.103 },   // Cincinnati
+    { name: 'LOU',  lon: -85.759, lat: 38.253 },   // Louisville
+    { name: 'NASH', lon: -86.782, lat: 36.163 },   // Nashville
+    { name: 'MEM',  lon: -90.049, lat: 35.150 },   // Memphis
+    { name: 'RAL',  lon: -78.638, lat: 35.780 },   // Raleigh
+    { name: 'QC',   lon: -90.578, lat: 41.524 },   // Quad Cities IA/IL
+    { name: 'BOI',  lon: -116.202, lat: 43.615 },  // Boise
+    { name: 'MSP',  lon: -93.265, lat: 44.978 },   // Minneapolis
+    { name: 'DTW',  lon: -83.046, lat: 42.331 },   // Detroit
+    { name: 'ATL',  lon: -84.388, lat: 33.749 },   // Atlanta
+    { name: 'STL',  lon: -90.199, lat: 38.627 },   // St. Louis
+  ];
+
+  // Manual [lon, lat] overrides for states where D3 path.centroid()
+  // falls outside the polygon body (irregular coastlines, panhandles).
+  const GEO_CENTER = {
+    12: [-81.5, 28.1],   // FL — peninsula body, not panhandle
+     6: [-119.7, 37.2],  // CA — long state, keep label central
+    48: [-99.3,  31.2],  // TX
+    40: [-97.1,  35.5],  // OK
+  };
+
+  const container = document.getElementById('map-container');
+  const loading   = document.getElementById('map-loading');
+  const svgEl     = document.getElementById('map-svg');
+
+  function render(us) {
+    loading.style.display = 'none';
+
+    const W = container.clientWidth || 960;
+    const H = Math.round(W * 0.68);
+
+    const features = topojson.feature(us, us.objects.states).features;
+    const allCollection = { type: 'FeatureCollection', features };
+
+    const projection = d3.geoAlbersUsa()
+      .fitExtent([[8, 8], [W - 8, H - 8]], allCollection);
+    const path = d3.geoPath().projection(projection);
+
+    const svg = d3.select(svgEl)
+      .attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('width',  '100%')
+      .attr('height', H);
+
+    // Draw state fills
+    svg.selectAll('path.map-state')
+      .data(features)
+      .enter().append('path')
+        .attr('class', d => ACTIVE[+d.id] ? 'map-state active' : 'map-state')
+        .attr('d', path);
+
+    // Interior state borders
+    svg.append('path')
+      .datum(topojson.mesh(us, us.objects.states, (a, b) => a !== b))
+      .attr('class', 'map-state-border')
+      .attr('d', path);
+
+    // Markers on active states — pulse rings + dot + label
+    features.forEach(f => {
+      const info = ACTIVE[+f.id];
+      if (!info) return;
+
+      const geoOverride = GEO_CENTER[+f.id];
+      const pos = geoOverride ? projection(geoOverride) : path.centroid(f);
+      if (!pos || isNaN(pos[0]) || isNaN(pos[1])) return;
+
+      const [cx, cy] = pos;
+
+      // Two rings offset by half-period → continuous double-pulse
+      [0, 1.4].forEach(offset => {
+        svg.append('circle')
+          .attr('class', 'pulse-ring')
+          .attr('cx', cx).attr('cy', cy)
+          .attr('r', 3)
+          .style('animation-delay', (info.delay + offset) + 's');
+      });
+
+      // Dot at centroid
+      svg.append('circle')
+        .attr('class', 'state-dot')
+        .attr('cx', cx).attr('cy', cy)
+        .attr('r', 2.2);
+
+      // Abbreviation below dot
+      svg.append('text')
+        .attr('class', 'map-label')
+        .attr('x', cx)
+        .attr('y', cy + 10)
+        .text(info.abbr);
+    });
+
+    // Metro city markers — smaller ring + gold dot + label
+    METROS.forEach((m, i) => {
+      const pos = projection([m.lon, m.lat]);
+      if (!pos || isNaN(pos[0]) || isNaN(pos[1])) return;
+      const [cx, cy] = pos;
+      const delay = i * 0.18;
+
+      [0, 1.2].forEach(offset => {
+        svg.append('circle')
+          .attr('class', 'metro-ring')
+          .attr('cx', cx).attr('cy', cy)
+          .attr('r', 2)
+          .style('animation-delay', (delay + offset) + 's');
+      });
+
+      svg.append('circle')
+        .attr('class', 'metro-dot')
+        .attr('cx', cx).attr('cy', cy)
+        .attr('r', 1.7);
+
+      svg.append('text')
+        .attr('class', 'metro-label')
+        .attr('x', cx)
+        .attr('y', cy + 9)
+        .text(m.name);
+    });
+
+    // Pan-in on scroll — trigger once when section enters viewport
+    const section = document.getElementById('map');
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        // rAF ensures the browser has painted the initial state first
+        requestAnimationFrame(() => svgEl.classList.add('map-visible'));
+        observer.disconnect();
+      }
+    }, { threshold: 0.18 });
+    observer.observe(section);
+  }
+
+  d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')
+    .then(render)
+    .catch(() => { loading.textContent = 'Map unavailable — check connection.'; });
+})();
+</script>
+
+<!-- ── TEAM ────────────────────────────────────────── -->
+<section class="sec" id="team" aria-labelledby="team-h">
+  <div class="wrap">
+    <div class="head head--split">
+      <div class="rv">
+        <span class="eyebrow">Leadership</span>
+        <h2 class="h2" id="team-h">Operators first. <span class="serif">Lenders second.</span></h2>
+      </div>
+      <p class="body rv" style="--d:100ms">Decades of experience across commercial real estate, asset management, oil and gas, and renewable energy — principals who have worked the front lines of transactions.</p>
+    </div>
+    <div class="team" id="team-grid">
+      <button class="member rv" type="button" aria-expanded="false" aria-controls="bio" data-name="Charlie Thomas" data-title="Managing Partner" data-bio="Serial entrepreneur who scaled previous businesses to over $200M annual revenue. Founded Greenlight Energy and PerfX Wireline Services — both acquired. Now provides strategic capital solutions across commercial real estate and private credit.">
+        <span class="member__mono">CT</span><b>Charlie Thomas</b><small>Managing Partner</small><em>Bio +</em>
+      </button>
+      <button class="member rv" style="--d:60ms" type="button" aria-expanded="false" aria-controls="bio" data-name="Devin Hunter" data-title="Managing Director" data-bio="Over a decade managing complex asset portfolios. Previously Reserves Director at DJR Energy underwriting $1B in A&amp;D opportunities and $250M annual capital budgets. Combines technical analysis with financial modeling for disciplined underwriting.">
+        <span class="member__mono">DH</span><b>Devin Hunter</b><small>Managing Director</small><em>Bio +</em>
+      </button>
+      <button class="member rv" style="--d:120ms" type="button" aria-expanded="false" aria-controls="bio" data-name="Eric Thomas" data-title="Director of Originations" data-bio="Nearly nine years in commercial real estate, land, and infrastructure. Previously Managing Director at EOS Land Holdings (2 GW solar capacity) and investment sales at Marcus &amp; Millichap and Taylor Street. Over $100M in total transaction volume.">
+        <span class="member__mono">ET</span><b>Eric Thomas</b><small>Director of Originations</small><em>Bio +</em>
+      </button>
+      <button class="member rv" style="--d:180ms" type="button" aria-expanded="false" aria-controls="bio" data-name="Griffin Hillier" data-title="Business Development" data-bio="Previously Business Development Executive at EOS Land Holdings, leading outbound prospecting to landowners, brokers, and industry stakeholders across multiple U.S. markets. Focused on deal origination and relationship development.">
+        <span class="member__mono">GH</span><b>Griffin Hillier</b><small>Business Development</small><em>Bio +</em>
+      </button>
+      <button class="member rv" style="--d:240ms" type="button" aria-expanded="false" aria-controls="bio" data-name="Richie Guerra" data-title="Business Development" data-bio="Nine years of experience spanning commercial real estate and growth-focused industries. Specializes in business development, client relationships, and deal origination — with a track record of building trust across the broker and principal communities through strategic outreach and long-term relationship cultivation.">
+        <span class="member__mono">RG</span><b>Richie Guerra</b><small>Business Development</small><em>Bio +</em>
+      </button>
+    </div>
+    <div class="bio" id="bio" aria-live="polite">
+      <div>
+        <div class="bio__in">
+          <div><div class="bio__name" id="bio-name"></div><div class="bio__title" id="bio-title"></div></div>
+          <p class="bio__text" id="bio-text"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PARTNER PROGRAMS ────────────────────────────── -->
+<section class="sec" id="partners" aria-labelledby="partners-h">
+  <div class="wrap">
+    <div class="head head--split">
+      <div class="rv">
+        <span class="eyebrow">Partner programs</span>
+        <h2 class="h2" id="partners-h">Bring us the deal <span class="serif">others can’t close.</span></h2>
+      </div>
+      <p class="body rv" style="--d:100ms">Two programs for the professionals who sit closest to the capital need — brokers with financing hurdles and institutions with assets to move.</p>
+    </div>
+    <div class="partners">
+      <article class="well partner on-dark rv">
+        <span class="eyebrow eyebrow--light">Referral &amp; broker program</span>
+        <h3>A CRE broker whose book runs into financing hurdles?</h3>
+        <p>When your clients need transitional capital, creative structure, or a lender who can actually close, bring the deal to 1Oak. We handle the financing, you stay close to your client — and earn a referral fee at closing.</p>
+        <div class="partner__fig">
+          <dl><div><dt>Of funded loan amount</dt><dd>1%</dd></div><div><dt>Paid</dt><dd>At close</dd></div></dl>
+          <a class="btn btn--glass" href="/broker-program">Learn about the program <span class="arr">→</span></a>
+        </div>
+      </article>
+      <article class="well well--alt partner on-dark rv" style="--d:100ms">
+        <span class="eyebrow eyebrow--light">Lender partner program</span>
+        <h3>A bank or credit union looking to move a note or distressed asset?</h3>
+        <p>1Oak gives institutional lenders a discreet, efficient channel to sell CRE notes and REO assets without market exposure. We underwrite fast and issue a formal term sheet once the submission is complete.</p>
+        <div class="partner__fig">
+          <dl><div><dt>Formal term sheet</dt><dd>48–72h</dd></div><div><dt>Market exposure</dt><dd>None</dd></div></dl>
+          <a class="btn btn--glass" href="/lender-program">Learn about the program <span class="arr">→</span></a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ── SUBMIT ──────────────────────────────────────── -->
+<section class="sec" id="submit" aria-labelledby="submit-h">
+  <div class="wrap submit">
+    <div class="submit__side">
+      <span class="eyebrow rv">Submit a deal</span>
+      <h2 class="h2 rv" id="submit-h">Let’s work <span class="serif">together.</span></h2>
+      <p class="body rv">We work with brokers, principals, sponsors and developers across every commercial property type. If your deal doesn’t fit a traditional box, we want to hear about it.</p>
+      <ul class="next rv">
+        <li>A member of our team responds within one business day</li>
+        <li>Same-day LOI once we’ve had a discovery call</li>
+        <li>Every submission kept strictly confidential</li>
+      </ul>
+      <div class="contact rv">
+        <a href="tel:7204077117"><span>Phone</span><b>(720) 407-7117</b></a>
+        <a href="mailto:general@1oaklending.com"><span>Email</span><b>general@1oaklending.com</b></a>
+      </div>
+    </div>
+
+    <form id="deal-form" class="form rv" action="https://api.web3forms.com/submit" method="POST">
+      <input type="hidden" name="_form_type" value="website_deal">
+      <input type="hidden" name="access_key" value="5a0b18a4-d1d0-490a-9e40-421b75354400">
+      <input type="hidden" name="subject" value="New Deal Submission — 1Oak Lending">
+      <input type="hidden" name="from_name" value="1Oak Lending Website">
+      <input type="hidden" name="redirect" value="https://www.1oaklending.com/?success=1">
+      <input type="checkbox" name="botcheck" style="display:none;">
+      <div class="form__top"><b>Deal intake</b><span>Reviewed by principals</span></div>
+      <div class="form-row">
+        <div class="fg"><label for="f-name">Full name *</label><input type="text" id="f-name" name="name" placeholder="Jane Smith" autocomplete="name" required></div>
+        <div class="fg"><label for="f-company">Company / firm</label><input type="text" id="f-company" name="company" placeholder="Acme Capital" autocomplete="organization"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label for="f-email">Email address *</label><input type="email" id="f-email" name="email" placeholder="jane@example.com" autocomplete="email" required></div>
+        <div class="fg"><label for="f-phone">Phone number</label><input type="tel" id="f-phone" name="phone" placeholder="(555) 000-0000" autocomplete="tel"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label for="f-role">I am a *</label>
+          <select id="f-role" name="role" required>
+            <option value="" disabled selected>Select your role</option>
+            <option>Mortgage Broker</option><option>Principal / Sponsor</option><option>Developer</option><option>Operator</option><option>Other</option>
+          </select></div>
+        <div class="fg"><label for="f-program">Loan program *</label>
+          <select id="f-program" name="program" required>
+            <option value="" disabled selected>Select program</option>
+            <option>Acquisition Loan</option><option>Bridge Loan</option><option>Construction Loan</option><option>Not Sure — Advise Me</option>
+          </select></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label for="f-amount">Loan request *</label><input type="text" id="f-amount" name="amount" placeholder="e.g. $5,000,000" inputmode="decimal" required></div>
+        <div class="fg"><label for="f-ptype">Property type *</label>
+          <select id="f-ptype" name="property_type" required>
+            <option value="" disabled selected>Select type</option>
+            <option>Multifamily</option><option>Industrial</option><option>Retail / Mixed-Use</option><option>Office</option><option>Hotel / Hospitality</option><option>Land / Ground-Up</option><option>Other Commercial</option>
+          </select></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label for="f-loc">Property location</label><input type="text" id="f-loc" name="location" placeholder="e.g. Austin, TX"></div>
+        <div class="fg"><label for="f-timeline">Desired timeline</label>
+          <select id="f-timeline" name="timeline">
+            <option value="" disabled selected>Select timeline</option>
+            <option>ASAP / Urgent (&lt;2 weeks)</option><option>2 – 4 Weeks</option><option>30 – 45 Days</option><option>Flexible</option>
+          </select></div>
+      </div>
+      <div class="form-row single">
+        <div class="fg"><label for="f-desc">Deal summary *</label><textarea id="f-desc" name="description" placeholder="Property details, business plan, capital structure, current status, and any time constraints or complexities we should know about." required></textarea></div>
+      </div>
+      <div class="form-footer">
+        <p class="form-disclaimer">All deal information is kept strictly confidential. We respond within one business day.</p>
+        <button type="submit" class="btn btn--ink btn--lg">Submit deal <span class="arr" aria-hidden="true">→</span></button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ── PORTAL BAND ─────────────────────────────────── -->
+<section class="close" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="well close__in on-dark rv">
+      <div class="close__copy">
+        <span class="eyebrow">Already a borrower or partner?</span>
+        <h2 class="h2" id="close-h">Every milestone, <span class="serif">one portal.</span></h2>
+        <p>Borrowers, capital partners and the 1Oak team work from the same record — loan milestones, documents and statements in one place.</p>
+      </div>
+      <div class="close__panel">
+        <span class="close__brand">
+          <span class="brand__logo brand__logo--lg"><img src="assets/1oak-mark-light.png" alt="" width="26" height="30"></span>
+          <span class="brand__text">
+            <span class="wordmark wordmark--lg"><span class="wordmark__oak">1Oak</span><span class="wordmark__tag">Portal</span></span>
+            <span class="brand__cap">portal.1oaklending.com</span>
+          </span>
+        </span>
+        <a class="btn btn--gold btn--lg" href="https://portal.1oaklending.com" target="_blank" rel="noopener">Sign in to the Portal <span class="arr" aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ── FOOTER ──────────────────────────────────────── -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer__top">
+      <div class="footer__brand">
+        <div class="footer__logo"><span class="brand__logo brand__logo--lg"><img src="assets/1oak-mark-light.png" alt="" width="26" height="30"></span><span class="wordmark wordmark--lg"><span class="wordmark__oak">1Oak</span><span class="wordmark__tag">Capital</span></span></div>
+        <p>A vertically integrated, family-backed investment firm. Short-term, senior-secured commercial real estate lending and strategic investments.</p>
+      </div>
+      <div>
+        <h5>Company</h5>
+        <ul><li><a href="#about">About</a></li><li><a href="#team">Team</a></li><li><a href="#map">Markets</a></li><li><a href="#transactions">Transactions</a></li></ul>
+      </div>
+      <div>
+        <h5>Programs</h5>
+        <ul><li><a href="#programs" data-tab="tab-acq">Acquisition loan</a></li><li><a href="#programs" data-tab="tab-bridge">Bridge loan</a></li><li><a href="#programs" data-tab="tab-con">Construction loan</a></li><li><a href="/broker-program">Broker program</a></li><li><a href="/lender-program">Lender program</a></li></ul>
+      </div>
+      <div>
+        <h5>Contact</h5>
+        <ul><li><a href="#submit">Submit a deal</a></li><li><a href="tel:7204077117">(720) 407-7117</a></li><li><a href="mailto:general@1oaklending.com">general@1oaklending.com</a></li><li><a href="https://portal.1oaklending.com" target="_blank" rel="noopener">1Oak Portal</a></li></ul>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p>© <span id="yr">2026</span> 1Oak Capital. All rights reserved.</p>
+      <span class="footer__tag">Strategic capital · Creative solutions · Investor driven</span>
+    </div>
+    <div class="footer__word" aria-hidden="true">1Oak Capital</div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status"><i></i>Deal received — a member of our team will be in touch within one business day.</div>
+
+<script src="main.js"></script>
+
+<script>
+  // Mirrors this form's submission into the deal portal's Leads inbox, alongside the existing
+  // Web3Forms email. Fire-and-forget: never blocks or interferes with the normal submission.
+  (function () {
+    const form = document.getElementById('deal-form');
+    if (!form) return;
+    form.addEventListener('submit', function () {
+      try {
+        const payload = {};
+        new FormData(form).forEach((value, key) => { payload[key] = value; });
+        fetch('https://portal.1oaklending.com/api/leads/inbound/website', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        }).catch(() => {});
+      } catch (e) {}
+    });
+  })();
+</script>
+
+</body>
+</html>
