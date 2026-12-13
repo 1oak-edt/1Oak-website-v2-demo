@@ -24,6 +24,9 @@
   #map { border-radius: 0; position: relative; }
   #map .map-outer { max-width: min(1320px, calc(100% - 40px)); margin: 8px auto 0; }
   #map .map-legend { justify-content: center; }
+  /* smaller state + metro initials (overrides the preserved 8px) */
+  #map .map-label { font-size: 6px; letter-spacing: 0.08em; }
+  #map .metro-label { font-size: 5.5px; letter-spacing: 0.06em; }
   #map #map-svg { height: auto; aspect-ratio: auto; }
   @media (max-width: 680px) { #map .map-outer { max-width: 100%; padding: 0; } }
   #map .map-header { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: end; }
