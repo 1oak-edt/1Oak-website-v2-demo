@@ -198,13 +198,15 @@
     bio.classList.add('open');
   }));
 
-  /* Web3Forms redirects back with ?success=1 */
-  if (new URLSearchParams(location.search).get('success') === '1') {
+  /* Demo: the deal form sends nothing anywhere. It only clears and says so. */
+  const dealForm = $('#deal-form');
+  if (dealForm) dealForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    dealForm.reset();
     const t = $('#toast');
-    requestAnimationFrame(() => t.classList.add('show'));
+    t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 6500);
-    history.replaceState(null, '', location.pathname + location.hash);
-  }
+  });
 
   $('#yr').textContent = new Date().getFullYear();
 })();

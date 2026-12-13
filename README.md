@@ -12,8 +12,7 @@ for example `python -m http.server 5190`.
 - `index.template.html` — edit this, not `index.html`
 - `styles.css`, `main.js` — styles and interactions
 - `build.py` — regenerates `index.html` from the template, splicing in the active-markets
-  map (CSS, markup, D3 script) and the Portal lead-mirror script verbatim from the current
-  1oaklending.com `index.html`:
+  map (CSS, markup, D3 script) from the current 1oaklending.com `index.html`:
 
   ```
   python build.py "path/to/current/1oaklending/index.html"
@@ -21,6 +20,8 @@ for example `python -m http.server 5190`.
 
 ## Notes
 
-- The deal form is live: it posts to Web3Forms and mirrors the lead into the Portal inbox,
-  exactly as the current site does. Test submissions arrive as real leads.
+- This demo is kept separate from the live site and Portal. The deal form sends and stores nothing,
+  the Portal links open the Portal v2 demo, and the page asks search engines not to index it.
+  Before this design goes live, the form has to be connected again.
+- The phone number and email link are the real 1Oak contacts.
 - The hero "deal desk" and the process "loan tracker" are illustrative animations, labelled as such.

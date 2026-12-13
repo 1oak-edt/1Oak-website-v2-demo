@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>1Oak Capital — Senior-secured bridge, acquisition &amp; construction lending</title>
 <meta name="description" content="1Oak Capital is a family-office-backed direct lender providing senior-secured bridge, acquisition and construction financing for commercial real estate. $1M–$25M, same-day LOI, 10–30 days to funding.">
 <meta name="theme-color" content="#fafaf8">
@@ -207,7 +208,7 @@
       <a href="#partners">Partners</a>
     </nav>
     <div class="nav__end">
-      <a class="portal-pill" href="https://portal.1oaklending.com" target="_blank" rel="noopener" aria-label="Open the 1Oak Portal (opens in a new tab)">
+      <a class="portal-pill" href="https://1oak-edt.github.io/1oak-portal-v2/" target="_blank" rel="noopener" aria-label="Open the 1Oak Portal (opens in a new tab)">
         <span class="portal-pill__live" aria-hidden="true"></span>
         <span class="wordmark wordmark--sm"><span class="wordmark__oak">1Oak</span><span class="wordmark__tag">Portal</span></span>
         <span class="portal-pill__go" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none"><path d="M3.5 8.5l5-5M4.5 3.5h4v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -222,7 +223,7 @@
     <a href="#map">Markets</a>
     <a href="#team">Team</a>
     <a href="#partners">Partners</a>
-    <a href="https://portal.1oaklending.com" target="_blank" rel="noopener">1Oak Portal</a>
+    <a href="https://1oak-edt.github.io/1oak-portal-v2/" target="_blank" rel="noopener">1Oak Portal</a>
     <a class="btn btn--gold btn--lg" href="#submit">Submit a deal</a>
   </nav>
 </header>
@@ -775,13 +776,8 @@
       </div>
     </div>
 
-    <form id="deal-form" class="form rv" action="https://api.web3forms.com/submit" method="POST">
-      <input type="hidden" name="_form_type" value="website_deal">
-      <input type="hidden" name="access_key" value="5a0b18a4-d1d0-490a-9e40-421b75354400">
-      <input type="hidden" name="subject" value="New Deal Submission — 1Oak Lending">
-      <input type="hidden" name="from_name" value="1Oak Lending Website">
-      <input type="hidden" name="redirect" value="https://www.1oaklending.com/?success=1">
-      <input type="checkbox" name="botcheck" style="display:none;">
+    <!-- Demo: deliberately not connected to any form service or to the Portal. -->
+    <form id="deal-form" class="form rv" onsubmit="return false">
       <div class="form__top"><b>Deal intake</b><span>Reviewed by principals</span></div>
       <div class="form-row">
         <div class="fg"><label for="f-name">Full name *</label><input type="text" id="f-name" name="name" placeholder="Jane Smith" autocomplete="name" required></div>
@@ -823,7 +819,7 @@
         <div class="fg"><label for="f-desc">Deal summary *</label><textarea id="f-desc" name="description" placeholder="Property details, business plan, capital structure, current status, and any time constraints or complexities we should know about." required></textarea></div>
       </div>
       <div class="form-footer">
-        <p class="form-disclaimer">All deal information is kept strictly confidential. We respond within one business day.</p>
+        <p class="form-disclaimer">This is a demo form. Nothing you enter is sent or stored.</p>
         <button type="submit" class="btn btn--ink btn--lg">Submit deal <span class="arr" aria-hidden="true">→</span></button>
       </div>
     </form>
@@ -844,10 +840,10 @@
           <span class="brand__logo brand__logo--lg"><img src="assets/1oak-mark-light.png" alt="" width="26" height="30"></span>
           <span class="brand__text">
             <span class="wordmark wordmark--lg"><span class="wordmark__oak">1Oak</span><span class="wordmark__tag">Portal</span></span>
-            <span class="brand__cap">portal.1oaklending.com</span>
+            <span class="brand__cap">Portal v2 demo</span>
           </span>
         </span>
-        <a class="btn btn--gold btn--lg" href="https://portal.1oaklending.com" target="_blank" rel="noopener">Sign in to the Portal <span class="arr" aria-hidden="true">→</span></a>
+        <a class="btn btn--gold btn--lg" href="https://1oak-edt.github.io/1oak-portal-v2/" target="_blank" rel="noopener">Open the demo Portal <span class="arr" aria-hidden="true">→</span></a>
       </div>
     </div>
   </div>
@@ -873,7 +869,7 @@
       </div>
       <div>
         <h5>Contact</h5>
-        <ul><li><a href="#submit">Submit a deal</a></li><li><a href="tel:7204077117">(720) 407-7117</a></li><li><a href="mailto:general@1oaklending.com">general@1oaklending.com</a></li><li><a href="https://portal.1oaklending.com" target="_blank" rel="noopener">1Oak Portal</a></li></ul>
+        <ul><li><a href="#submit">Submit a deal</a></li><li><a href="tel:7204077117">(720) 407-7117</a></li><li><a href="mailto:general@1oaklending.com">general@1oaklending.com</a></li><li><a href="https://1oak-edt.github.io/1oak-portal-v2/" target="_blank" rel="noopener">1Oak Portal</a></li></ul>
       </div>
     </div>
     <div class="footer__bottom">
@@ -884,30 +880,10 @@
   </div>
 </footer>
 
-<div class="toast" id="toast" role="status"><i></i>Deal received — a member of our team will be in touch within one business day.</div>
+<div class="toast" id="toast" role="status"><i></i>Demo only. Nothing was sent.</div>
 
 <script src="main.js"></script>
 
-<script>
-  // Mirrors this form's submission into the deal portal's Leads inbox, alongside the existing
-  // Web3Forms email. Fire-and-forget: never blocks or interferes with the normal submission.
-  (function () {
-    const form = document.getElementById('deal-form');
-    if (!form) return;
-    form.addEventListener('submit', function () {
-      try {
-        const payload = {};
-        new FormData(form).forEach((value, key) => { payload[key] = value; });
-        fetch('https://portal.1oaklending.com/api/leads/inbound/website', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          keepalive: true,
-        }).catch(() => {});
-      } catch (e) {}
-    });
-  })();
-</script>
 
 </body>
 </html>
